@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokéScan Value Estimator</title>
+    <style>
+        /* --- DARK BLUE CHILL VIBE --- */
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #0a0f24 0%, #101935 100%);
+            color: #e0e6ed;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            color: #4a90e2;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(74, 144, 226, 0.5);
+            margin: 0;
+        }
+
+        /* --- SCANNER CONTAINER --- */
+        .scanner-container {
+            position: relative;
+            width: 90%;
+            max-width: 400px;
+            height: 550px;
+            background-color: #0d142a;
+            border: 2px solid #2a3b61;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        video, canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        canvas {
+            display: none; /* Hidden until picture is taken */
+            z-index: 2;
+        }
+
+        /* --- RED SCAN ANIMATION --- */
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background-color: #ff2a2a;
+            box-shadow: 0 0 15px #ff2a2a, 0 0 30px #ff2a2a;
+            z-index: 3;
+            display: none;
+            animation: scan 2s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 98%; opacity: 0; }
+        }
+
+        /* --- CONTROLS --- */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            z-index: 10;
+        }
+
+        button {
+            background: linear-gradient(90deg, #4a90e2, #6a11cb);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(74, 144, 226, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 144, 226, 0.5);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button:disabled {
+            background: #2a3b61;
+            color: #888;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* --- RESULTS DASHBOARD --- */
+        .results {
+            margin-top: 20px;
+            width: 90%;
+            max-width: 400px;
+            background: rgba(13, 20, 42, 0.8);
+            border: 1px solid #2a3b61;
+            border-radius: 10px;
+            padding: 15px;
+            box-sizing: border-box;
+            display: none; /* Hidden initially */
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .results h3 {
+            margin-top: 0;
+            color: #4a90e2;
+            text-align: center;
+            border-bottom: 1px solid #2a3b61;
+            padding-bottom: 10px;
+        }
+
+        .currency-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed rgba(42, 59, 97, 0.5);
+        }
+
+        .currency-row:last-child {
+            border-bottom: none;
+        }
+
+        .currency-label { font-weight: bold; color: #a0b2c6; }
+        .currency-value { font-family: monospace; font-size: 1.1em; color: #00ffcc; }
+
+        /* Error message styling */
+        #error-msg {
+            color: #ff2a2a;
+            margin-top: 10px;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>PokéScan</h1>
+        <p>Global Valuation Matrix</p>
+    </header>
+
+    <div class="scanner-container">
+        <video id="camera-stream" autoplay playsinline></video>
+        <canvas id="photo-canvas"></canvas>
+        <div class="scan-line" id="scan-line"></div>
+    </div>
+
+    <div id="error-msg">Camera access denied or unavailable.</div>
+
+    <div class="controls">
+        <button id="capture-btn">Snap & Scan</button>
+        <button id="reset-btn" style="display: none;">Scan Another</button>
+    </div>
+
+    <div class="results" id="results-panel">
+        <h3 id="mock-card-name">Analyzing...</h3>
+        <div class="currency-row"><span class="currency-label">USD ($)</span> <span class="currency-value" id="val-usd">--</span></div>
+        <div class="currency-row"><span class="currency-label">EUR (€)</span> <span class="currency-value" id="val-eur">--</span></div>
+        <div class="currency-row"><span class="currency-label">GBP (£)</span> <span class="currency-value" id="val-gbp">--</span></div>
+        <div class="currency-row"><span class="currency-label">JPY (¥)</span> <span class="currency-value" id="val-jpy">--</span></div>
+        <div class="currency-row"><span class="currency-label">AUD ($)</span> <span class="currency-value" id="val-aud">--</span></div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const video = document.getElementById('camera-stream');
+        const canvas = document.getElementById('photo-canvas');
+        const ctx = canvas.getContext('2d');
+        const scanLine = document.getElementById('scan-line');
+        const captureBtn = document.getElementById('capture-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const resultsPanel = document.getElementById('results-panel');
+        const errorMsg = document.getElementById('error-msg');
+
+        let stream = null;
+
+        // Start the device camera
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } // Tries to use back camera on phones
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                console.error("Camera error:", err);
+                errorMsg.style.display = 'block';
+                captureBtn.disabled = true;
+            }
+        }
+
+        // Generate Random Values for the Prototype
+        function generateMockData() {
+            const mockCards = ["Charizard Holographic", "Umbreon VMAX", "Pikachu Illustrator", "Mewtwo EX", "Lugia Neo Genesis"];
+            const cardName = mockCards[Math.floor(Math.random() * mockCards.length)];
+            
+            // Generate a random base value in USD
+            const baseValue = Math.floor(Math.random() * 5000) + 100; 
+
+            document.getElementById('mock-card-name').innerText = `Simulated Result: ${cardName}`;
+            document.getElementById('val-usd').innerText = `$${baseValue.toLocaleString()}`;
+            document.getElementById('val-eur').innerText = `€${Math.floor(baseValue * 0.92).toLocaleString()}`;
+            document.getElementById('val-gbp').innerText = `£${Math.floor(baseValue * 0.79).toLocaleString()}`;
+            document.getElementById('val-jpy').innerText = `¥${Math.floor(baseValue * 150).toLocaleString()}`;
+            document.getElementById('val-aud').innerText = `$${Math.floor(baseValue * 1.5).toLocaleString()}`;
+        }
+
+        // Handle the Snap & Scan process
+        captureBtn.addEventListener('click', () => {
+            // Set canvas size to match video
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            // Draw current video frame to canvas
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Show canvas (frozen picture), hide live video
+            canvas.style.display = 'block';
+            video.style.display = 'none';
+            
+            // Start the red scan animation
+            scanLine.style.display = 'block';
+            captureBtn.style.display = 'none';
+            resultsPanel.style.display = 'none'; // Hide old results if any
+
+            // Simulate AI processing time (3 seconds)
+            setTimeout(() => {
+                scanLine.style.display = 'none'; // Stop animation
+                generateMockData();              // Populate data
+                resultsPanel.style.display = 'block'; // Show results
+                resetBtn.style.display = 'block';     // Show reset button
+            }, 3000);
+        });
+
+        // Reset back to live camera
+        resetBtn.addEventListener('click', () => {
+            canvas.style.display = 'none';
+            video.style.display = 'block';
+            resultsPanel.style.display = 'none';
+            resetBtn.style.display = 'none';
+            captureBtn.style.display = 'block';
+        });
+
+        // Initialize camera on load
+        window.addEventListener('load', startCamera);
+    </script>
+</body>
+</html>
